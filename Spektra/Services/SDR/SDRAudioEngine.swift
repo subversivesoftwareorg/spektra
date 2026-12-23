@@ -51,6 +51,11 @@ final class SDRAudioEngine {
     private var prevI: Float = 0
     private var prevQ: Float = 0
 
+    // SSB demodulator. Its filters are only touched on the streaming thread;
+    // other code sets ssbNeedsReset and the next SSB block clears them.
+    private let ssbDemodulator: SSBDemodulator
+    @ObservationIgnored private var ssbNeedsReset = true
+
     // Audio params
     let audioSampleRate: Double = 48000
     private let decimationFactor = 42 // 2048000 / 48000 ~ 42.67
@@ -62,12 +67,14 @@ final class SDRAudioEngine {
 
     init() {
         ringBuffer = [Float](repeating: 0, count: ringBufferSize)
+        ssbDemodulator = SSBDemodulator(decimationFactor: decimationFactor)
     }
 
     // MARK: - Start / Stop
 
     func start() {
         guard !isPlaying else { return }
+        ssbNeedsReset = true // also covers a block that was still in flight during stop()
 
         guard let format = AVAudioFormat(standardFormatWithSampleRate: audioSampleRate, channels: 1) else { return }
 
@@ -119,6 +126,7 @@ final class SDRAudioEngine {
         isPlaying = false
         prevI = 0
         prevQ = 0
+        ssbNeedsReset = true
         bufferLock.lock()
         writeIndex = 0
         readIndex = 0
@@ -133,30 +141,11 @@ final class SDRAudioEngine {
 
         // Squelch: output silence if signal is below threshold
         if signalPowerDB < squelchLevel {
+            ssbNeedsReset = true // skipped samples: SSB filters must not bridge the gap
             return
         }
 
-        let samplePairs = length / 2
-
-        // Convert to float IQ
-        var iSamples = [Float](repeating: 0, count: samplePairs)
-        var qSamples = [Float](repeating: 0, count: samplePairs)
-        for n in 0..<samplePairs {
-            iSamples[n] = (Float(buf[n * 2]) - 127.5) / 128.0
-            qSamples[n] = (Float(buf[n * 2 + 1]) - 127.5) / 128.0
-        }
-
-        // Demodulate
-        let demodded: [Float]
-        switch mode {
-        case .fm:  demodded = demodFM(i: iSamples, q: qSamples)
-        case .am:  demodded = demodAM(i: iSamples, q: qSamples)
-        case .usb: demodded = demodSSB(i: iSamples, q: qSamples, upper: true)
-        case .lsb: demodded = demodSSB(i: iSamples, q: qSamples, upper: false)
-        }
-
-        // Decimate to audio rate
-        let audioSamples = decimate(demodded, factor: decimationFactor)
+        let audioSamples = demodulate(buf, length: length)
         guard !audioSamples.isEmpty else { return }
 
         // Measure peak level (throttled dispatch to main)
@@ -180,6 +169,37 @@ final class SDRAudioEngine {
             }
         }
         bufferLock.unlock()
+    }
+
+    /// Converts raw RTL-SDR bytes (interleaved I, Q) into demodulated audio at the
+    /// audio rate. Advances demodulator state, so call it only from the streaming
+    /// thread (or from tests).
+    func demodulate(_ buf: UnsafePointer<UInt8>, length: Int) -> [Float] {
+        let samplePairs = length / 2
+
+        // Convert to float IQ
+        var iSamples = [Float](repeating: 0, count: samplePairs)
+        var qSamples = [Float](repeating: 0, count: samplePairs)
+        for n in 0..<samplePairs {
+            iSamples[n] = (Float(buf[n * 2]) - 127.5) / 128.0
+            qSamples[n] = (Float(buf[n * 2 + 1]) - 127.5) / 128.0
+        }
+
+        // FM and AM demodulate at the IQ rate, then decimate to the audio rate.
+        // SSB decimates I and Q itself before its Hilbert filter, so its output
+        // is already at the audio rate.
+        switch mode {
+        case .fm:
+            ssbNeedsReset = true
+            return decimate(demodFM(i: iSamples, q: qSamples), factor: decimationFactor)
+        case .am:
+            ssbNeedsReset = true
+            return decimate(demodAM(i: iSamples, q: qSamples), factor: decimationFactor)
+        case .usb:
+            return demodSSB(i: iSamples, q: qSamples, sideband: .upper)
+        case .lsb:
+            return demodSSB(i: iSamples, q: qSamples, sideband: .lower)
+        }
     }
 
     // MARK: - Demodulation
@@ -212,15 +232,17 @@ final class SDRAudioEngine {
         return audio
     }
 
-    /// SSB: simplified I +/- Q (approximate without Hilbert filter)
-    private func demodSSB(i: [Float], q: [Float], upper: Bool) -> [Float] {
-        var audio = [Float](repeating: 0, count: i.count)
-        if upper {
-            for n in 0..<i.count { audio[n] = i[n] - q[n] }
-        } else {
-            for n in 0..<i.count { audio[n] = i[n] + q[n] }
+    /// SSB: phasing method (Hilbert filter on Q, matched delay on I); see
+    /// SSBDemodulator. Returns audio-rate samples. Filter state carries across
+    /// blocks and is cleared after anything that broke the sample stream: start,
+    /// stop, squelch, or a block demodulated in another mode. Switching between USB
+    /// and LSB keeps it, since both use the same I/Q history.
+    private func demodSSB(i: [Float], q: [Float], sideband: SSBDemodulator.Sideband) -> [Float] {
+        if ssbNeedsReset {
+            ssbDemodulator.reset()
+            ssbNeedsReset = false
         }
-        return audio
+        return ssbDemodulator.process(i: i, q: q, sideband: sideband)
     }
 
     // MARK: - Decimation

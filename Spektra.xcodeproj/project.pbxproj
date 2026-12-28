@@ -29,6 +29,8 @@
 		BB0000000000000000000F01 /* ProtocolScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000F03 /* ProtocolScanner.swift */; };
 		BB0000000000000000000F02 /* ProtocolScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000F04 /* ProtocolScannerView.swift */; };
 		CC0000000000000000000004 /* CheckForUpdatesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000003 /* CheckForUpdatesView.swift */; };
+		DD0000000000000000000002 /* SSBDemodulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000001 /* SSBDemodulator.swift */; };
+		DD0000000000000000000004 /* SSBDemodulatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000003 /* SSBDemodulatorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -66,6 +68,8 @@
 		AA0000000000000000000E0B /* ADSBDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ADSBDecoderTests.swift; sourceTree = "<group>"; };
 		AA0000000000000000000E0C /* POCSAGDecoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = POCSAGDecoderTests.swift; sourceTree = "<group>"; };
 		CC0000000000000000000003 /* CheckForUpdatesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckForUpdatesView.swift; sourceTree = "<group>"; };
+		DD0000000000000000000001 /* SSBDemodulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSBDemodulator.swift; sourceTree = "<group>"; };
+		DD0000000000000000000003 /* SSBDemodulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSBDemodulatorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -122,6 +126,7 @@
 				0AE136C21B8462DDA594FEC3 /* RTLSDRDevice.swift */,
 				D9D0F21D28D5C2ADA219242D /* SDRAudioEngine.swift */,
 				2E689607DEA73A797636CAA1 /* SignalClassifier.swift */,
+				DD0000000000000000000001 /* SSBDemodulator.swift */,
 			);
 			path = SDR;
 			sourceTree = "<group>";
@@ -192,6 +197,7 @@
 			children = (
 				AA0000000000000000000E0B /* ADSBDecoderTests.swift */,
 				AA0000000000000000000E0C /* POCSAGDecoderTests.swift */,
+				DD0000000000000000000003 /* SSBDemodulatorTests.swift */,
 			);
 			path = SpektraTests;
 			sourceTree = "<group>";
@@ -314,6 +320,7 @@
 				BB0000000000000000000F02 /* ProtocolScannerView.swift in Sources */,
 				F42708590F7D16ECF6010A66 /* SpektraApp.swift in Sources */,
 				CC0000000000000000000004 /* CheckForUpdatesView.swift in Sources */,
+				DD0000000000000000000002 /* SSBDemodulator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -323,6 +330,7 @@
 			files = (
 				AA0000000000000000000E0D /* ADSBDecoderTests.swift in Sources */,
 				AA0000000000000000000E0E /* POCSAGDecoderTests.swift in Sources */,
+				DD0000000000000000000004 /* SSBDemodulatorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

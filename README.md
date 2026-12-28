@@ -47,6 +47,7 @@ Spektra/
 │   └── SDR/
 │       ├── RTLSDRDevice.swift     # Core RTL-SDR device management (librtlsdr + vDSP FFT)
 │       ├── SDRAudioEngine.swift   # Real-time FM/AM/SSB audio demodulation
+│       ├── SSBDemodulator.swift   # Phasing SSB demodulator (Hilbert FIR, sideband select)
 │       └── SignalClassifier.swift # Heuristic signal identification
 └── Views/
     ├── MainTabView.swift          # App shell + onboarding

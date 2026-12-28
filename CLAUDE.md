@@ -33,7 +33,8 @@ Spektra/
 │   ├── ProtocolScanner.swift        # Sweep-dwell-decode state machine for auto protocol discovery
 │   ├── RTLSDRDevice.swift          # Device mgmt, FFT pipeline, peak detection, presets
 │   ├── SDRAudioEngine.swift        # FM/AM/SSB demod, decimation, ring buffer playback
-│   └── SignalClassifier.swift      # Heuristic signal identification (16 types)
+│   ├── SignalClassifier.swift      # Heuristic signal identification (16 types)
+│   └── SSBDemodulator.swift        # Phasing SSB demod: I/Q decimation, Hilbert FIR, sideband select
 ├── Views/
 │   ├── MainTabView.swift           # App shell + onboarding
 │   ├── SettingsView.swift          # Cmd+, settings
@@ -57,7 +58,7 @@ Scripts/create-dmg.sh               # Build, sign, embed dylibs, DMG, notarize
 
 **Signal pipeline**: Raw IQ → Hann window → FFT → magnitude → dB → FFT shift → EMA smoothing → peak detection → SignalClassifier → DetectedSignal
 
-**Audio pipeline**: Raw IQ → FM/AM/SSB demod → box-filter decimation (2.048 MHz → 48 kHz) → ring buffer → AVAudioSourceNode
+**Audio pipeline**: Raw IQ → FM/AM demod → box-filter decimation (2.048 MHz → 48 kHz) → ring buffer → AVAudioSourceNode. SSB instead decimates I and Q first (same box filter, remainder carried across blocks), then applies the phasing method: Hilbert FIR on Q, matching delay on I, USB = I − H{Q}, LSB = I + H{Q}
 
 **POCSAG pipeline**: Raw IQ → FM discriminator → decimate (2.048 MHz → 48.8 kHz) → zero-crossing clock recovery → bit slicing → sync word detection → codeword parsing → address/message assembly → character decode (7-bit alpha or BCD numeric)
 
@@ -80,7 +81,7 @@ Scripts/create-dmg.sh               # Build, sign, embed dylibs, DMG, notarize
 - FFT smoothing uses alpha=0.3 exponential moving average
 - Peak detection threshold is -30 dB, 5-bin local maximum test, max 8 peaks
 - The C callback bridge uses `Unmanaged<RTLSDRDevice>` to pass `self` through the C function pointer
-- SSB demod is approximate (I±Q without Hilbert filter)
+- SSB uses a 351-tap Kaiser (β = 6.5) Hilbert transformer at 48.76 kHz: at least 67 dB opposite-sideband rejection from 300 Hz to 3 kHz, 3.6 ms added latency. The sign follows the app's x = I + jQ convention (I = even byte, positive frequencies drawn above the tuned frequency); `SSBDemodulatorTests` pins it with synthetic tones
 
 ## Distribution
 
